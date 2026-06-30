@@ -15,7 +15,11 @@
     "*://openai.com/*",
     "*://anthropic.com/*",
     "*://bard.google.com/*",
-    "*://bing.com/*"
+    "*://bing.com/*",
+    "*://huggingface.co/*",
+    "*://poe.com/*",
+    "*://character.ai/*",
+    "*://you.com/*"
   ],
   "background": {
     "service_worker": "background.js",

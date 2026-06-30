@@ -107,11 +107,35 @@ function monitorTextarea(textarea, platform) {
 // Simple platform detection fallback
 function detectPlatformFallback() {
   const hostname = window.location.hostname;
-  if (hostname.includes('chatgpt.com')) return 'ChatGPT';
-  if (hostname.includes('copilot.microsoft.com')) return 'Copilot';
-  if (hostname.includes('claude.ai')) return 'Claude';
-  if (hostname.includes('gemini.google.com')) return 'Gemini';
+  const url = window.location.href;
+  
+  // ChatGPT / OpenAI
+  if (hostname.includes('chatgpt.com') || hostname.includes('openai.com')) return 'ChatGPT';
+  
+  // Claude / Anthropic
+  if (hostname.includes('claude.ai') || hostname.includes('anthropic.com')) return 'Claude';
+  
+  // Copilot / Microsoft
+  if (hostname.includes('copilot.microsoft.com') || hostname.includes('bing.com')) return 'Copilot';
+  
+  // Gemini / Google
+  if (hostname.includes('gemini.google.com') || hostname.includes('bard.google.com')) return 'Gemini';
+  
+  // Perplexity
   if (hostname.includes('perplexity.ai')) return 'Perplexity';
+  
+  // HuggingChat
+  if (hostname.includes('huggingface.co')) return 'HuggingChat';
+  
+  // Poe
+  if (hostname.includes('poe.com')) return 'Poe';
+  
+  // Character.AI
+  if (hostname.includes('character.ai')) return 'CharacterAI';
+  
+  // You.com
+  if (hostname.includes('you.com')) return 'You';
+  
   return 'Unknown';
 }
 
