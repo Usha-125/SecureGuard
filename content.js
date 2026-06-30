@@ -3,41 +3,19 @@
 
 console.log('[SecureAI][Content] Content script loaded');
 
-// Load platform detection module
-const platformScript = document.createElement('script');
-platformScript.src = chrome.runtime.getURL('core/platform-detector.js');
-document.head.appendChild(platformScript);
+// Simple selectors for all text inputs
+const inputSelectors = ['textarea', 'div[contenteditable="true"]', 'div[role="textbox"]'];
 
-// Load platform configs
-const configScript = document.createElement('script');
-configScript.src = chrome.runtime.getURL('core/platform-configs.js');
-document.head.appendChild(configScript);
-
-// Load constants
-const constantsScript = document.createElement('script');
-constantsScript.src = chrome.runtime.getURL('core/constants.js');
-document.head.appendChild(constantsScript);
-
-// Wait for platform detection to initialize
+// Initialize monitoring immediately
 setTimeout(() => {
   initializeMonitoring();
 }, 500);
 
 function initializeMonitoring() {
-  console.log('[SecureAI][Content] Initializing monitoring with platform detection');
+  console.log('[SecureAI][Content] Initializing monitoring');
   
-  // Get platform-specific selectors
-  let inputSelectors = ['textarea', 'div[contenteditable="true"]', 'div[role="textbox"]'];
-  let platform = 'Unknown';
-  
-  if (window.SecureAI && window.SecureAI.platformDetector) {
-    const detector = window.SecureAI.platformDetector;
-    detector.init();
-    platform = detector.getPlatformType() || 'Unknown';
-    inputSelectors = detector.getInputSelectors() || inputSelectors;
-    console.log('[SecureAI][Platform] Detected:', platform);
-    console.log('[SecureAI][Platform] Selectors:', inputSelectors);
-  }
+  const platform = detectPlatformFallback();
+  console.log('[SecureAI][Content] Platform:', platform);
   
   // MutationObserver for real-time textbox monitoring
   const observer = new MutationObserver((mutations) => {
@@ -53,6 +31,14 @@ function initializeMonitoring() {
               }
             });
           });
+          
+          // Check if the added node itself is a textarea
+          if (node.matches && inputSelectors.some(selector => node.matches(selector))) {
+            if (!node.dataset.secureaiMonitored) {
+              node.dataset.secureaiMonitored = 'true';
+              monitorTextarea(node, platform);
+            }
+          }
         }
       });
     });
@@ -83,11 +69,15 @@ function monitorTextarea(textarea, platform) {
   const inputHandler = debounce(() => {
     const text = textarea.value || textarea.innerText;
     if (text && text.length > 10) {
-      chrome.runtime.sendMessage({
-        type: 'SCAN_PROMPT',
-        text: text,
-        platform: platform || detectPlatformFallback()
-      });
+      try {
+        chrome.runtime.sendMessage({
+          type: 'SCAN_PROMPT',
+          text: text,
+          platform: platform || detectPlatformFallback()
+        });
+      } catch (error) {
+        console.log('[SecureAI][Error] Extension context invalidated, reloading page recommended');
+      }
     }
   }, 500);
 
@@ -96,9 +86,25 @@ function monitorTextarea(textarea, platform) {
     console.log('[SecureAI][Events] Paste captured');
     inputHandler();
   });
+
+  // Block Enter key when popup is open - default to Submit Anyway
+  textarea.addEventListener('keydown', (e) => {
+    if (isPopupOpen && e.key === 'Enter' && !e.shiftKey) {
+      console.log('[SecureAI][Governance] Enter key pressed - defaulting to Submit Anyway');
+      e.preventDefault();
+      e.stopPropagation();
+      
+      // Trigger Submit Anyway button click
+      const submitButton = document.getElementById('secureai-submit');
+      if (submitButton) {
+        submitButton.click();
+      }
+      return false;
+    }
+  }, true); // Use capture phase to intercept before the page
 }
 
-// Fallback platform detection
+// Simple platform detection fallback
 function detectPlatformFallback() {
   const hostname = window.location.hostname;
   if (hostname.includes('chatgpt.com')) return 'ChatGPT';
@@ -132,10 +138,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
 // Store current textarea reference for modification
 let currentTextarea = null;
+let isPopupOpen = false;
 
 // Show governance popup overlay
 function showGovernancePopup(data) {
   console.log('[SecureAI][Governance] Showing popup with risk score:', data.score);
+  isPopupOpen = true;
   
   // Find the currently active textarea
   const textareas = document.querySelectorAll('textarea, div[contenteditable="true"]');
@@ -331,6 +339,7 @@ function showGovernancePopup(data) {
   // Button handlers
   document.getElementById('secureai-modify').addEventListener('click', () => {
     console.log('[SecureAI][Governance] User chose Modify Prompt');
+    isPopupOpen = false;
     
     // Replace text in textarea with sanitized prompt
     if (currentTextarea) {
@@ -356,6 +365,7 @@ function showGovernancePopup(data) {
 
   document.getElementById('secureai-submit').addEventListener('click', () => {
     console.log('[SecureAI][Governance] User chose Submit Anyway');
+    isPopupOpen = false;
     chrome.runtime.sendMessage({
       type: 'GOVERNANCE_DECISION',
       decision: 'SUBMIT_ANYWAY',
@@ -366,6 +376,7 @@ function showGovernancePopup(data) {
 
   document.getElementById('secureai-cancel').addEventListener('click', () => {
     console.log('[SecureAI][Governance] User chose Cancel');
+    isPopupOpen = false;
     chrome.runtime.sendMessage({
       type: 'GOVERNANCE_DECISION',
       decision: 'CANCEL',

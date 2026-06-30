@@ -226,7 +226,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       chrome.tabs.sendMessage(sender.tab.id, {
         type: 'SHOW_GOVERNANCE_POPUP',
         data: governanceData
-      });
+      }).catch(err => console.log('[SecureAI][Error] Tab closed or unavailable:', err));
 
       // Store for governance decision
       pendingRequest = {
@@ -234,10 +234,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         tabId: sender.tab.id
       };
     }
+    sendResponse({ success: true });
   }
 
   if (request.type === 'GOVERNANCE_DECISION') {
     handleGovernanceDecision(request.decision, request.data);
+    sendResponse({ success: true });
   }
 
   return true;

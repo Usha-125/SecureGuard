@@ -32,10 +32,7 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "regexes.json",
-        "core/platform-detector.js",
-        "core/platform-configs.js",
-        "core/constants.js"
+        "regexes.json"
       ],
       "matches": ["<all_urls>"]
     }

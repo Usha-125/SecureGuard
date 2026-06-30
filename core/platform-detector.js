@@ -24,19 +24,23 @@
  * NOTE: Using window.SecureAI global namespace for browser content scripts
  */
 
-console.log('[DEBUG] platform-detector.js loading...');
+// Loading guard to prevent multiple execution
+if (window.SecureAI && window.SecureAI.platformDetectorLoaded) {
+    console.log('[DEBUG] platform-detector.js already loaded, skipping');
+} else {
+    console.log('[DEBUG] platform-detector.js loading...');
 
-// Initialize global namespace if not exists
-if (typeof window === 'undefined') {
-    window = {};
-}
+    // Initialize global namespace if not exists
+    if (typeof window === 'undefined') {
+        window = {};
+    }
 
-if (!window.SecureAI) {
-    window.SecureAI = {};
-}
+    if (!window.SecureAI) {
+        window.SecureAI = {};
+    }
 
 // Get constants from global namespace with fallbacks
-const _PLATFORM_TYPES = window.SecureAI.PLATFORM_TYPES || {
+const _PLATFORM_TYPES = window._PLATFORM_TYPES || window.SecureAI.PLATFORM_TYPES || {
     CHATGPT: 'chatgpt',
     CLAUDE: 'claude',
     GEMINI: 'gemini',
@@ -332,4 +336,8 @@ if (typeof module !== 'undefined' && module.exports) {
     module.exports = { PlatformDetector, platformDetector };
 }
 
+// Mark as loaded
+window.SecureAI.platformDetectorLoaded = true;
+
 console.log('[SecureAI Platform Detector] Loaded successfully');
+}
