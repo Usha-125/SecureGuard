@@ -1,19 +1,45 @@
 {
-  "manifest_version": 2,
-  "name": "leakyGPT",
+  "manifest_version": 3,
+  "name": "Dell SecureAI Guard",
   "version": "1.0",
-  "description": "The one-stop extension to prevent any unintended secret exposures while interacting with chatGPT.",
+  "description": "Enterprise AI Prompt Governance - Monitor, detect, and govern AI prompts with real-time risk assessment",
   "permissions": [
-    "webRequest",
-    "webRequestBlocking",
-    "*://chatgpt.com/*",
     "storage"
   ],
+  "host_permissions": [
+    "*://chatgpt.com/*",
+    "*://copilot.microsoft.com/*",
+    "*://claude.ai/*",
+    "*://gemini.google.com/*",
+    "*://perplexity.ai/*",
+    "*://openai.com/*",
+    "*://anthropic.com/*",
+    "*://bard.google.com/*",
+    "*://bing.com/*"
+  ],
   "background": {
-    "scripts": ["background.js"],
-    "persistent": true
+    "service_worker": "background.js",
+    "type": "module"
   },
-  "web_accessible_resources": ["regexes.json"],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "regexes.json",
+        "core/platform-detector.js",
+        "core/platform-configs.js",
+        "core/constants.js"
+      ],
+      "matches": ["<all_urls>"]
+    }
+  ],
   "icons": {
     "16": "logo.png",
     "48": "logo.png",
