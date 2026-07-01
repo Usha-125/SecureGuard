@@ -1,0 +1,11 @@
+{
+  "name": "secureguard-extension-tests",
+  "version": "1.0.0",
+  "description": "Automated tests for SecureGuard browser extension",
+  "scripts": {
+    "test": "node pwtest.js"
+  },
+  "devDependencies": {
+    "puppeteer": "^21.0.0"
+  }
+}
