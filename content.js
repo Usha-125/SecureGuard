@@ -3,41 +3,32 @@
 
 console.log('[SecureAI][Content] Content script loaded');
 
-// Load platform detection module
-const platformScript = document.createElement('script');
-platformScript.src = chrome.runtime.getURL('core/platform-detector.js');
-document.head.appendChild(platformScript);
-
-// Load platform configs
-const configScript = document.createElement('script');
-configScript.src = chrome.runtime.getURL('core/platform-configs.js');
-document.head.appendChild(configScript);
-
-// Load constants
-const constantsScript = document.createElement('script');
-constantsScript.src = chrome.runtime.getURL('core/constants.js');
-document.head.appendChild(constantsScript);
-
-// Wait for platform detection to initialize
+// Initialize monitoring without platform detection
 setTimeout(() => {
   initializeMonitoring();
 }, 500);
 
 function initializeMonitoring() {
-  console.log('[SecureAI][Content] Initializing monitoring with platform detection');
+  console.log('[SecureAI][Content] Initializing monitoring');
   
-  // Get platform-specific selectors
-  let inputSelectors = ['textarea', 'div[contenteditable="true"]', 'div[role="textbox"]'];
+  // Generic input selectors
+  const inputSelectors = ['textarea', 'div[contenteditable="true"]', 'div[role="textbox"]'];
   let platform = 'Unknown';
   
-  if (window.SecureAI && window.SecureAI.platformDetector) {
-    const detector = window.SecureAI.platformDetector;
-    detector.init();
-    platform = detector.getPlatformType() || 'Unknown';
-    inputSelectors = detector.getInputSelectors() || inputSelectors;
-    console.log('[SecureAI][Platform] Detected:', platform);
-    console.log('[SecureAI][Platform] Selectors:', inputSelectors);
+  // Detect platform from URL
+  if (window.location.hostname.includes('chatgpt.com')) {
+    platform = 'ChatGPT';
+  } else if (window.location.hostname.includes('copilot.microsoft.com')) {
+    platform = 'Copilot';
+  } else if (window.location.hostname.includes('claude.ai')) {
+    platform = 'Claude';
+  } else if (window.location.hostname.includes('gemini.google.com')) {
+    platform = 'Gemini';
+  } else if (window.location.hostname.includes('perplexity.ai')) {
+    platform = 'Perplexity';
   }
+  
+  console.log('[SecureAI][Content] Platform:', platform);
   
   // MutationObserver for real-time textbox monitoring
   const observer = new MutationObserver((mutations) => {
@@ -82,11 +73,18 @@ function monitorTextarea(textarea, platform) {
   
   const inputHandler = debounce(() => {
     const text = textarea.value || textarea.innerText;
+    console.log('[SecureAI][Events] Input handler triggered, text length:', text.length);
     if (text && text.length > 10) {
+      console.log('[SecureAI][Events] Sending SCAN_PROMPT message to background');
       chrome.runtime.sendMessage({
         type: 'SCAN_PROMPT',
         text: text,
         platform: platform || detectPlatformFallback()
+      }, (response) => {
+        console.log('[SecureAI][Events] Background response:', response);
+        if (chrome.runtime.lastError) {
+          console.log('[SecureAI][Error] Background error:', chrome.runtime.lastError);
+        }
       });
     }
   }, 500);
@@ -94,7 +92,21 @@ function monitorTextarea(textarea, platform) {
   textarea.addEventListener('input', inputHandler);
   textarea.addEventListener('paste', () => {
     console.log('[SecureAI][Events] Paste captured');
-    inputHandler();
+    // Immediate scan on paste, no debounce
+    const text = textarea.value || textarea.innerText;
+    if (text && text.length > 10) {
+      console.log('[SecureAI][Events] Sending SCAN_PROMPT immediately on paste');
+      chrome.runtime.sendMessage({
+        type: 'SCAN_PROMPT',
+        text: text,
+        platform: platform || detectPlatformFallback()
+      }, (response) => {
+        console.log('[SecureAI][Events] Background response:', response);
+        if (chrome.runtime.lastError) {
+          console.log('[SecureAI][Error] Background error:', chrome.runtime.lastError);
+        }
+      });
+    }
   });
 }
 

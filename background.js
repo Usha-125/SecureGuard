@@ -40,11 +40,13 @@ class DetectionEngine {
 
   detect(text) {
     const detections = [];
+    console.log('[SecureAI][Detection] detect called, patterns loaded:', this.patterns.length);
     
-    // Regex-based detection
+    // Regex-based detection from regexes.json
     for (const pattern of this.patterns) {
       const matches = text.match(pattern.regex);
       if (matches) {
+        console.log('[SecureAI][Detection] Pattern matched from regexes.json:', pattern.title);
         detections.push({
           category: pattern.title,
           severity: pattern.severity,
@@ -54,9 +56,217 @@ class DetectionEngine {
       }
     }
 
+    // Keyword-based detection with key capture for context-aware placeholders
+    const keywordDetections = this.detectKeywordValues(text);
+    console.log('[SecureAI][Detection] Keyword detections found:', keywordDetections.length);
+    detections.push(...keywordDetections);
+
     // Entropy-based detection for unknown secrets
     const entropyDetections = this.detectHighEntropy(text);
+    console.log('[SecureAI][Detection] Entropy detections found:', entropyDetections.length);
     detections.push(...entropyDetections);
+
+    console.log('[SecureAI][Detection] Total detections:', detections.length);
+    return detections;
+  }
+
+  detectKeywordValues(text) {
+    const detections = [];
+    console.log('[SecureAI][Detection] detectKeywordValues called, text length:', text.length);
+    
+    // AWS Access Key ID (specific pattern)
+    const awsKeyPattern = /AKIA[0-9A-Z]{16}/gi;
+    const awsMatches = text.matchAll(awsKeyPattern);
+    for (const match of awsMatches) {
+      console.log('[SecureAI][Detection] AWS Key matched:', match[0]);
+      detections.push({
+        category: 'AWS Access Key',
+        severity: 'CRITICAL',
+        match: match[0],
+        capturedValue: match[0],
+        capturedKey: 'AWS_ACCESS_KEY_ID',
+        pattern: awsKeyPattern.source,
+        placeholder: '<AWS ACCESS KEY>'
+      });
+    }
+
+    // AWS Secret Access Key (40 chars)
+    const awsSecretPattern = /[a-zA-Z0-9/+]{40}/gi;
+    const secretMatches = text.matchAll(awsSecretPattern);
+    for (const match of secretMatches) {
+      detections.push({
+        category: 'AWS Secret Key',
+        severity: 'CRITICAL',
+        match: match[0],
+        capturedValue: match[0],
+        capturedKey: 'AWS_SECRET_ACCESS_KEY',
+        pattern: awsSecretPattern.source,
+        placeholder: '<AWS SECRET KEY>'
+      });
+    }
+
+    // API Key patterns (sk_live_, sk_test_, etc.)
+    const apiKeyPattern = /sk_[a-z]+_[a-zA-Z0-9]{16,}/gi;
+    const apiMatches = text.matchAll(apiKeyPattern);
+    for (const match of apiMatches) {
+      console.log('[SecureAI][Detection] API Key matched:', match[0]);
+      detections.push({
+        category: 'API Key',
+        severity: 'CRITICAL',
+        match: match[0],
+        capturedValue: match[0],
+        capturedKey: 'API_KEY',
+        pattern: apiKeyPattern.source,
+        placeholder: '<API KEY>'
+      });
+    }
+
+    // Password in key-value format (e.g., "PASSWORD": "value" or PASSWORD=value)
+    const keyValuePasswordPattern = /(?:["']?)(PASSWORD|DB_PASSWORD|POSTGRES_PASSWORD|API_SECRET|SECRET_KEY|ROOT_PASSWORD)(?:["']?)\s*[:=]\s*(?:["']?)([^"'\s]+)(?:["']?)/gi;
+    const keyValuePasswordMatches = text.matchAll(keyValuePasswordPattern);
+    for (const match of keyValuePasswordMatches) {
+      console.log('[SecureAI][Detection] Key-value password matched:', match[0]);
+      detections.push({
+        category: 'Password',
+        severity: 'HIGH',
+        match: match[0],
+        capturedValue: match[2],
+        capturedKey: match[1],
+        pattern: keyValuePasswordPattern.source,
+        placeholder: `<${match[1]}>`
+      });
+    }
+
+    // URLs with credentials
+    const urlCredsPattern = /https?:\/\/([^:]+):([^@]+)@([a-zA-Z0-9.-]+)/gi;
+    const urlMatches = text.matchAll(urlCredsPattern);
+    for (const match of urlMatches) {
+      detections.push({
+        category: 'URL with Credentials',
+        severity: 'CRITICAL',
+        match: match[0],
+        capturedValue: match[2],
+        capturedKey: 'password',
+        pattern: urlCredsPattern.source,
+        placeholder: '<URL_WITH_CREDENTIALS>'
+      });
+    }
+
+    // Dell URLs (expanded to include delltechnologies, emc, vmware)
+    const dellUrlPattern = /https?:\/\/[a-zA-Z0-9.-]*\.(dell|delltechnologies|emc|vmware)\.com[\/\w\-._~:?#[\]@!$&'()*+,;=]*/gi;
+    const dellMatches = text.matchAll(dellUrlPattern);
+    for (const match of dellMatches) {
+      console.log('[SecureAI][Detection] Dell URL matched:', match[0]);
+      detections.push({
+        category: 'Dell URL',
+        severity: 'HIGH',
+        match: match[0],
+        pattern: dellUrlPattern.source,
+        placeholder: '<DELL URL>'
+      });
+    }
+
+    // Internal IP addresses (expanded to include localhost)
+    const internalIpPattern = /https?:\/\/(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3}|127\.0\.0\.1|localhost)(?::\d+)?[\/\w\-._~:?#[\]@!$&'()*+,;=]*/gi;
+    const ipMatches = text.matchAll(internalIpPattern);
+    for (const match of ipMatches) {
+      console.log('[SecureAI][Detection] Internal IP matched:', match[0]);
+      detections.push({
+        category: 'Internal IP Address',
+        severity: 'CRITICAL',
+        match: match[0],
+        pattern: internalIpPattern.source,
+        placeholder: '<INTERNAL IP>'
+      });
+    }
+
+    // Programming language password assignments (PowerShell, Python, JavaScript, Java, C#, Go, Rust, C)
+    const passwordPattern = /(?:\$|password|pwd|secret|token|api_key|apikey)\s*(?::\s*str\s*)?=\s*(["'])([^"']{3,})\1/gi;
+    const passwordMatches = text.matchAll(passwordPattern);
+    for (const match of passwordMatches) {
+      console.log('[SecureAI][Detection] Password assignment matched:', match[0]);
+      detections.push({
+        category: 'Password',
+        severity: 'HIGH',
+        match: match[0],
+        capturedValue: match[2],
+        capturedKey: 'password',
+        pattern: passwordPattern.source,
+        placeholder: '<PASSWORD VALUE>'
+      });
+    }
+
+    // Dictionary key-value pairs (Python/JSON style) - detect ALL keys, preserve key names
+    const dictPattern = /:\s*(["']?)([^"'\s,}]{1,})(?:\1)/gi;
+    const dictMatches = text.matchAll(dictPattern);
+    for (const match of dictMatches) {
+      const value = match[2];
+      console.log('[SecureAI][Detection] Dictionary value matched:', match[0]);
+      detections.push({
+        category: 'Dictionary Configuration',
+        severity: 'MEDIUM',
+        match: match[0],
+        capturedValue: value,
+        capturedKey: 'value',
+        pattern: dictPattern.source,
+        placeholder: '<VALUE>'
+      });
+    }
+
+    // Connection string format (Server=...;Database=...;Password=...)
+    const connectionStringPattern = /(?:Server|Database|User Id|Password)\s*=\s*([^;]+)/gi;
+    const connStringMatches = text.matchAll(connectionStringPattern);
+    for (const match of connStringMatches) {
+      if (match[0].toLowerCase().includes('password')) {
+        console.log('[SecureAI][Detection] Connection string password matched:', match[0]);
+        detections.push({
+          category: 'Connection String Secret',
+          severity: 'HIGH',
+          match: match[0],
+          capturedValue: match[1],
+          capturedKey: 'password',
+          pattern: connectionStringPattern.source,
+          placeholder: '<PASSWORD VALUE>'
+        });
+      }
+    }
+
+    // Function parameter assignments (boto3, API clients, etc.)
+    const paramPattern = /(?:aws_access_key_id|aws_secret_access_key|api_key|password|secret)\s*=\s*(["'])([^"']{3,})(?:\1)/gi;
+    const paramMatches = text.matchAll(paramPattern);
+    for (const match of paramMatches) {
+      console.log('[SecureAI][Detection] Function parameter matched:', match[0]);
+      detections.push({
+        category: 'Function Parameter Secret',
+        severity: 'HIGH',
+        match: match[0],
+        capturedValue: match[2],
+        capturedKey: match[0].split('=')[0].trim(),
+        pattern: paramPattern.source,
+        placeholder: '<PASSWORD VALUE>'
+      });
+    }
+
+    // Environment variable assignments
+    const envVarPattern = /(?:export\s+)?([A-Z_][A-Z0-9_]*)\s*=\s*(["']?)([^"'\s]{3,})(?:\2)/g;
+    const envMatches = text.matchAll(envVarPattern);
+    for (const match of envMatches) {
+      const key = match[1];
+      const value = match[3];
+      // Only flag sensitive keys
+      if (key.includes('PASSWORD') || key.includes('SECRET') || key.includes('KEY') || key.includes('TOKEN') || key.includes('API')) {
+        console.log('[SecureAI][Detection] Environment variable matched:', match[0]);
+        detections.push({
+          category: 'Environment Variable',
+          severity: 'HIGH',
+          match: match[0],
+          capturedValue: value,
+          capturedKey: key,
+          pattern: envVarPattern.source,
+          placeholder: `<${key}>`
+        });
+      }
+    }
 
     return detections;
   }
@@ -150,12 +360,54 @@ class PromptSanitizer {
 
     for (const detection of detections) {
       if (detection.match && detection.match !== '...') {
+        const placeholder = this.generateContextAwarePlaceholder(detection, sanitized);
         const regex = new RegExp(this.escapeRegex(detection.match), 'gi');
-        sanitized = sanitized.replace(regex, '[REDACTED]');
+        sanitized = sanitized.replace(regex, placeholder);
       }
     }
 
     return sanitized;
+  }
+
+  generateContextAwarePlaceholder(detection, text) {
+    // If we have a captured key, use it for context-aware placeholder
+    if (detection.capturedKey) {
+      return `<place your ${detection.capturedKey}>`;
+    }
+
+    // If detection has a custom placeholder, use it
+    if (detection.placeholder) {
+      return detection.placeholder;
+    }
+
+    // Try to extract context from the match
+    const match = detection.match;
+    
+    // For key-value patterns like "KEY": "value" or KEY=value
+    const keyValueMatch = match.match(/["']?([A-Z_][A-Z0-9_]*)["']?\s*[:=]/i);
+    if (keyValueMatch) {
+      const key = keyValueMatch[1];
+      return `<place your ${key}>`;
+    }
+
+    // For variable assignments like password = "value"
+    const varMatch = match.match(/([a-zA-Z_][a-zA-Z0-9_]*)\s*[=:=]/);
+    if (varMatch) {
+      const varName = varMatch[1];
+      return `<place your ${varName}>`;
+    }
+
+    // For URL patterns, use the category
+    if (detection.category.includes('URL')) {
+      return `<${detection.category.toUpperCase()}>`;
+    }
+
+    // Default fallback - use context-aware if possible
+    if (detection.category) {
+      return `<place your ${detection.category.toLowerCase().replace(/ /g, '_')}>`;
+    }
+
+    return '[REDACTED]';
   }
 
   escapeRegex(str) {
@@ -201,10 +453,15 @@ self.addEventListener('activate', (event) => {
 
 // Listen for content script messages
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+  console.log('[SecureAI][Background] Message received:', request.type);
+  
   if (request.type === 'SCAN_PROMPT' && detectionEngine) {
+    console.log('[SecureAI][Background] SCAN_PROMPT received, text length:', request.text.length);
     const detections = detectionEngine.detect(request.text);
+    console.log('[SecureAI][Background] Detections found:', detections.length);
     
     if (detections.length > 0) {
+      console.log('[SecureAI][Background] Detections:', detections.map(d => d.category));
       const riskData = riskEngine.calculateRisk(detections);
       const sanitizedPrompt = sanitizer.sanitize(request.text, detections);
       const recommendation = sanitizer.generateRecommendation(detections);
@@ -222,11 +479,12 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         timestamp: new Date().toISOString()
       };
 
+      console.log('[SecureAI][Background] Sending SHOW_GOVERNANCE_POPUP to tab:', sender.tab.id);
       // Send to content script to show popup
       chrome.tabs.sendMessage(sender.tab.id, {
         type: 'SHOW_GOVERNANCE_POPUP',
         data: governanceData
-      });
+      }).catch(err => console.log('[SecureAI][Error] Tab closed or unavailable:', err));
 
       // Store for governance decision
       pendingRequest = {
@@ -234,6 +492,8 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         tabId: sender.tab.id
       };
     }
+  } else {
+    console.log('[SecureAI][Background] No detections found, popup will not show');
   }
 
   if (request.type === 'GOVERNANCE_DECISION') {
