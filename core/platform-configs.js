@@ -6,27 +6,34 @@
  * NOTE: Using window.SecureAI global namespace for browser content scripts
  */
 
-console.log('[DEBUG] platform-configs.js loading...');
+// Loading guard to prevent multiple execution
+if (window.SecureAI && window.SecureAI.platformConfigsLoaded) {
+    console.log('[DEBUG] platform-configs.js already loaded, skipping');
+} else {
+    console.log('[DEBUG] platform-configs.js loading...');
 
-// Initialize global namespace if not exists
-if (typeof window === 'undefined') {
-    window = {};
-}
+    // Initialize global namespace if not exists
+    if (typeof window === 'undefined') {
+        window = {};
+    }
 
-if (!window.SecureAI) {
-    window.SecureAI = {};
-}
+    if (!window.SecureAI) {
+        window.SecureAI = {};
+    }
 
 // Get PLATFORM_TYPES from global namespace with fallback
-const _PLATFORM_TYPES = window.SecureAI.PLATFORM_TYPES || {
-    CHATGPT: 'chatgpt',
-    CLAUDE: 'claude',
-    GEMINI: 'gemini',
-    COPILOT: 'copilot',
-    PERPLEXITY: 'perplexity',
-    GENERIC: 'generic',
-    UNKNOWN: 'unknown'
-};
+if (!window._PLATFORM_TYPES) {
+    window._PLATFORM_TYPES = window.SecureAI.PLATFORM_TYPES || {
+        CHATGPT: 'chatgpt',
+        CLAUDE: 'claude',
+        GEMINI: 'gemini',
+        COPILOT: 'copilot',
+        PERPLEXITY: 'perplexity',
+        GENERIC: 'generic',
+        UNKNOWN: 'unknown'
+    };
+}
+const _PLATFORM_TYPES = window._PLATFORM_TYPES;
 
 console.log('[DEBUG] _PLATFORM_TYPES loaded:', Object.keys(_PLATFORM_TYPES));
 
@@ -292,4 +299,8 @@ if (typeof module !== 'undefined' && module.exports) {
     };
 }
 
+// Mark as loaded
+window.SecureAI.platformConfigsLoaded = true;
+
 console.log('[SecureAI Platform Configs] Loaded successfully');
+}
