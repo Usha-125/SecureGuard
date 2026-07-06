@@ -1,0 +1,309 @@
+================================================================================
+DELL SECUREAI GUARD - PROJECT DOCUMENTATION
+================================================================================
+
+PROJECT OVERVIEW
+-----------------
+Dell SecureAI Guard is a Chrome extension that provides enterprise AI prompt 
+governance by monitoring, detecting, and governing AI prompts with real-time 
+risk assessment. The extension detects sensitive data in prompts across multiple 
+AI platforms and provides governance controls to prevent data leakage.
+
+
+SCOPE
+-----
+- Real-time monitoring of user inputs on AI platforms (ChatGPT, Claude, Gemini, 
+  Copilot, Perplexity, etc.)
+- Detection of sensitive data patterns including:
+  * API keys (AWS, Stripe, OpenAI, etc.)
+  * Database credentials
+  * Passwords
+  * SSH keys
+  * Credit card numbers
+  * Email addresses
+  * Phone numbers
+- Risk scoring engine with severity levels (CRITICAL, HIGH, MEDIUM, LOW)
+- Prompt sanitization to replace sensitive data with placeholders
+- Governance popup with risk assessment and recommendations
+- Local storage of detection logs with system information
+- Dashboard for viewing and managing detection logs
+- CSV export functionality for audit trails
+- System information collection (IP address, OS, browser, screen resolution, 
+  timezone, timestamp)
+- Support for multiple AI platforms
+
+
+NOT IN SCOPE
+------------
+- Backend logging or cloud-based data storage
+- Real-time network traffic monitoring
+- Encryption/decryption of user data
+- Integration with corporate SIEM systems
+- Multi-user authentication
+- Policy management interface
+- Automated remediation actions
+- Mobile browser support
+- Content filtering beyond sensitive data detection
+
+
+KEY DELIVERABLES
+-----------------
+1. Chrome Extension Package
+   - manifest.json with proper permissions and host permissions
+   - background.js service worker for detection engine
+   - content.js for DOM monitoring and message passing
+   - regexes.json with detection patterns
+
+2. Detection Engine
+   - Regex-based pattern matching for sensitive data
+   - Entropy-based detection for high-entropy strings
+   - Keyword-based detection for common secrets
+   - Risk scoring algorithm
+
+3. Governance Interface
+   - Real-time popup with risk assessment
+   - Safer prompt suggestions
+   - User action options (Modify, Submit Anyway, Cancel)
+   - Automatic prompt replacement with sanitized version
+
+4. Dashboard
+   - Detection logs display with system information
+   - Statistics overview (total detections, unique IPs, platforms)
+   - CSV export functionality
+   - Clear logs functionality
+   - Auto-refresh every 5 seconds
+
+5. System Information Collection
+   - Local IP detection via external API
+   - OS and browser detection
+   - Screen resolution and timezone
+   - Timestamp for each detection
+
+6. Multi-Platform Support
+   - ChatGPT (chatgpt.com)
+   - Microsoft Copilot (copilot.microsoft.com)
+   - Claude (claude.ai)
+   - Google Gemini (gemini.google.com)
+   - Perplexity AI (perplexity.ai)
+   - OpenAI (openai.com)
+   - Anthropic (anthropic.com)
+   - Google Bard (bard.google.com)
+   - Bing (bing.com)
+
+
+CONSTRAINTS
+------------
+1. Chrome Manifest V3 Requirements
+   - Service worker background script (no persistent background page)
+   - Content Security Policy (CSP) compliance
+   - No inline JavaScript or event handlers
+   - Limited use of chrome.storage.local for data persistence
+
+2. Local-Only Data Storage
+   - All logs must be stored locally using chrome.storage.local
+   - No backend or cloud storage allowed
+   - Maximum 100 log entries to prevent storage overflow
+
+3. Cross-Platform Compatibility
+   - Must work across different AI platforms with varying DOM structures
+   - Handle contenteditable elements and textareas
+   - Support both paste and typing events
+
+4. Performance Constraints
+   - Real-time detection without significant UI delay
+   - Debounced input handlers to prevent excessive API calls
+   - Efficient DOM monitoring using MutationObserver
+
+5. Privacy Constraints
+   - No external API calls except for IP detection
+   - No data transmission to external servers
+   - All processing happens locally in the browser
+
+6. Browser Extension Limitations
+   - Content script isolation from page JavaScript
+   - Limited access to page context
+   - CSP restrictions on external resources
+
+
+LEARNING OBJECTIVES
+-------------------
+1. Chrome Extension Development
+   - Understanding Manifest V3 architecture
+   - Service worker lifecycle management
+   - Content script injection and DOM monitoring
+   - Message passing between components
+   - Chrome storage API usage
+
+2. Content Security Policy (CSP)
+   - Understanding CSP restrictions in extensions
+   - Moving from inline to external JavaScript
+   - Handling event handlers without inline attributes
+   - CSP-compliant coding practices
+
+3. Real-Time DOM Monitoring
+   - MutationObserver for dynamic content
+   - Event handling for input and paste events
+   - Cross-platform DOM structure adaptation
+   - Performance optimization for large pages
+
+4. Pattern Matching and Detection
+   - Regex pattern design for sensitive data
+   - Entropy calculation for high-entropy strings
+   - Risk scoring algorithms
+   - False positive minimization
+
+5. User Interface Design
+   - Creating popup overlays with custom styling
+   - Responsive dashboard design
+   - CSV export implementation
+   - User experience optimization
+
+6. Asynchronous JavaScript
+   - Handling async IP detection without blocking
+   - Promise-based API interactions
+   - Event-driven architecture
+   - Debouncing and throttling
+
+
+EXPECTED BUSINESS IMPACT
+------------------------
+1. Data Leakage Prevention
+   - Reduces risk of sensitive data exposure through AI platforms
+   - Prevents accidental sharing of credentials, API keys, and secrets
+   - Provides governance controls for AI usage
+
+2. Compliance Support
+   - Helps organizations meet data protection regulations (GDPR, CCPA)
+   - Provides audit trails through CSV exports
+   - Enables monitoring of AI platform usage patterns
+
+3. Risk Mitigation
+   - Real-time risk assessment with severity levels
+   - Educates users about sensitive data in their prompts
+   - Provides safer alternatives through prompt sanitization
+
+4. Operational Efficiency
+   - Local processing reduces infrastructure costs
+   - No backend maintenance required
+   - Easy deployment and management
+
+5. User Awareness
+   - Increases security awareness among users
+   - Provides immediate feedback on risky behavior
+   - Encourages safe AI usage practices
+
+6. Cost Savings
+   - Prevents potential data breach costs
+   - Reduces need for expensive security monitoring tools
+   - Minimizes compliance-related fines
+
+
+CONSTRAINTS AND CHALLENGES OVERCOME
+------------------------------------
+1. Service Worker Activation Issue
+   CHALLENGE: Service worker not activating, no logs in console
+   ROOT CAUSE: Class instantiations before class definitions
+   SOLUTION: Reordered code to define classes before instantiation
+   LESSON: Service worker initialization order is critical in Manifest V3
+
+2. Popup Not Showing After Activation
+   CHALLENGE: Popup not appearing even after service worker activation
+   ROOT CAUSE: detectionEngine not initialized when first message arrived
+   SOLUTION: Removed synchronous check, added async loading with retry logic
+   LESSON: Handle asynchronous initialization gracefully in message handlers
+
+3. Dashboard CSP Violation
+   CHALLENGE: "Executing inline script violates CSP directive"
+   ROOT CAUSE: JavaScript embedded in HTML file
+   SOLUTION: Moved all JavaScript to external logs.js file
+   LESSON: Manifest V3 enforces strict CSP, no inline scripts allowed
+
+4. Inline Event Handler CSP Violation
+   CHALLENGE: "Executing inline event handler violates CSP directive"
+   ROOT CAUSE: onclick attributes in HTML buttons
+   SOLUTION: Removed onclick attributes, added event listeners in JavaScript
+   LESSON: All event handlers must be attached via addEventListener
+
+5. Copy-Paste Detection on Gemini
+   CHALLENGE: Paste event captured but text length showing as 0
+   ROOT CAUSE: DOM not updated when paste event fires
+   SOLUTION: Added 100ms setTimeout to allow DOM update before reading text
+   LESSON: Some platforms delay DOM updates after paste events
+
+6. Cross-Platform DOM Monitoring
+   CHALLENGE: Different platforms use different input element structures
+   SOLUTION: Generic selectors (textarea, contenteditable, role="textbox")
+   LESSON: Use flexible selectors for cross-platform compatibility
+
+7. Asynchronous IP Detection
+   CHALLENGE: IP detection blocking message response
+   SOLUTION: Made IP detection non-blocking, logs saved without IP initially
+   LESSON: Don't block critical paths with async operations
+
+8. Storage Management
+   CHALLENGE: Unlimited log storage could fill chrome.storage.local
+   SOLUTION: Limit to 100 entries, use unshift to add new logs, pop to remove old
+   LESSON: Always implement storage limits in browser extensions
+
+
+TECHNICAL ARCHITECTURE
+------------------------
+1. Components
+   - Background Service Worker: Detection engine and message handling
+   - Content Script: DOM monitoring and user interaction
+   - Dashboard: Log visualization and management
+   - Regex Patterns: Detection rules for sensitive data
+
+2. Data Flow
+   - User input → Content script monitors → Message to background
+   - Background detects sensitive data → Risk scoring → Governance decision
+   - Background sends SHOW_GOVERNANCE_POPUP to content script
+   - Content script displays popup → User chooses action
+   - Background saves log to chrome.storage.local
+   - Dashboard reads from chrome.storage.local for display
+
+3. Storage
+   - chrome.storage.local: Detection logs with system info
+   - Maximum 100 log entries
+   - Includes: timestamp, IP, platform, OS, browser, detections, severity
+
+4. Security
+   - All processing happens locally
+   - No external data transmission (except IP detection)
+   - CSP compliance for all scripts
+   - No inline JavaScript or event handlers
+
+
+FUTURE ENHANCEMENTS (NOT IN CURRENT SCOPE)
+-------------------------------------------
+- Integration with corporate SSO
+- Policy configuration interface
+- Advanced reporting and analytics
+- Integration with SIEM systems
+- Team-based policy management
+- Automated compliance reporting
+- Mobile browser support
+- API for programmatic access
+- Custom regex pattern editor
+- Machine learning-based detection
+
+
+PROJECT COMPLETION STATUS
+--------------------------
+✓ Chrome Extension Package
+✓ Detection Engine
+✓ Governance Interface
+✓ Dashboard
+✓ System Information Collection
+✓ Multi-Platform Support
+✓ CSV Export Functionality
+✓ CSP Compliance
+✓ Copy-Paste Detection
+
+All key deliverables completed and tested across multiple platforms.
+
+================================================================================
+DOCUMENTATION VERSION: 1.0
+LAST UPDATED: July 6, 2026
+PROJECT: Dell SecureAI Guard
+================================================================================

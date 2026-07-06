@@ -1,16 +1,38 @@
 // Dell SecureAI Guard - Background Service Worker
 // Enterprise AI Prompt Governance System (Manifest V3)
 
+console.log('[SecureAI][Init] Background script LOADED - TOP LEVEL');
+
 let pendingRequest = null;
 let regexes = [];
 let detectionEngine = null;
+
+console.log('[SecureAI][Init] Variables initialized');
+
+// Local IP detection
+async function getLocalIP() {
+  try {
+    console.log('[SecureAI][System] Fetching IP from api.ipify.org');
+    const response = await fetch('https://api.ipify.org?format=json');
+    const data = await response.json();
+    console.log('[SecureAI][System] IP fetched:', data.ip);
+    return data.ip;
+  } catch (error) {
+    console.log('[SecureAI][System] Could not detect public IP:', error);
+    return 'Unknown';
+  }
+}
 
 // Load detection patterns
 function loadRegexes() {
   console.log('[SecureAI][Init] Loading detection patterns');
   fetch(chrome.runtime.getURL('regexes.json'))
-    .then(response => response.json())
+    .then(response => {
+      console.log('[SecureAI][Init] regexes.json fetched, status:', response.status);
+      return response.json();
+    })
     .then(data => {
+      console.log('[SecureAI][Init] regexes.json parsed, items:', data.length);
       regexes = data.map(item => ({
         regex: new RegExp(item.Regex, 'i'),
         title: item.Title,
@@ -19,7 +41,9 @@ function loadRegexes() {
       detectionEngine = new DetectionEngine(regexes);
       console.log('[SecureAI][Init] Loaded', regexes.length, 'detection patterns');
     })
-    .catch(err => console.error('[SecureAI][Error] Error loading regexes:', err));
+    .catch(err => {
+      console.error('[SecureAI][Error] Error loading regexes:', err);
+    });
 }
 
 // Get severity based on pattern type
@@ -434,74 +458,177 @@ class PromptSanitizer {
   }
 }
 
-// Initialize engines
+// Initialize engines AFTER class definitions
+console.log('[SecureAI][Init] Initializing engines...');
 const riskEngine = new RiskScoringEngine();
 const sanitizer = new PromptSanitizer();
+console.log('[SecureAI][Init] Engines initialized successfully');
 
 // Service worker event listeners
 self.addEventListener('install', (event) => {
-  console.log('[SecureAI][Init] Service worker installing');
+  console.log('[SecureAI][Init] Service worker INSTALL event fired');
   loadRegexes();
   self.skipWaiting();
+  console.log('[SecureAI][Init] Service worker install complete');
 });
 
 self.addEventListener('activate', (event) => {
-  console.log('[SecureAI][Init] Service worker activating');
+  console.log('[SecureAI][Init] Service worker ACTIVATE event fired');
   loadRegexes();
   event.waitUntil(self.clients.claim());
+  console.log('[SecureAI][Init] Service worker activate complete');
 });
 
 // Listen for content script messages
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   console.log('[SecureAI][Background] Message received:', request.type);
   
-  if (request.type === 'SCAN_PROMPT' && detectionEngine) {
+  if (request.type === 'SCAN_PROMPT') {
     console.log('[SecureAI][Background] SCAN_PROMPT received, text length:', request.text.length);
-    const detections = detectionEngine.detect(request.text);
-    console.log('[SecureAI][Background] Detections found:', detections.length);
+    console.log('[SecureAI][Background] detectionEngine status:', detectionEngine ? 'loaded' : 'not loaded yet');
     
-    if (detections.length > 0) {
-      console.log('[SecureAI][Background] Detections:', detections.map(d => d.category));
-      const riskData = riskEngine.calculateRisk(detections);
-      const sanitizedPrompt = sanitizer.sanitize(request.text, detections);
-      const recommendation = sanitizer.generateRecommendation(detections);
-
-      const governanceData = {
-        score: riskData.score,
-        risk: riskData.risk,
-        detections: detections,
-        reasons: riskData.reasons,
-        categories: riskData.categories,
-        recommendation: recommendation,
-        sanitizedPrompt: sanitizedPrompt,
-        originalText: request.text,
-        platform: request.platform,
-        timestamp: new Date().toISOString()
-      };
-
-      console.log('[SecureAI][Background] Sending SHOW_GOVERNANCE_POPUP to tab:', sender.tab.id);
-      // Send to content script to show popup
-      chrome.tabs.sendMessage(sender.tab.id, {
-        type: 'SHOW_GOVERNANCE_POPUP',
-        data: governanceData
-      }).catch(err => console.log('[SecureAI][Error] Tab closed or unavailable:', err));
-
-      // Store for governance decision
-      pendingRequest = {
-        governanceData: governanceData,
-        tabId: sender.tab.id
-      };
+    if (!detectionEngine) {
+      console.log('[SecureAI][Background] Detection engine not ready, loading regexes now...');
+      loadRegexes();
+      // Wait a bit for regexes to load, then process
+      setTimeout(() => {
+        if (detectionEngine) {
+          processScanPrompt(request, sender, sendResponse);
+        } else {
+          console.log('[SecureAI][Background] Detection engine still not ready, returning error');
+          sendResponse({ success: false, error: 'Detection engine not ready' });
+        }
+      }, 500);
+      return true;
     }
-  } else {
-    console.log('[SecureAI][Background] No detections found, popup will not show');
-  }
+    
+    processScanPrompt(request, sender, sendResponse);
+    return true;
 
-  if (request.type === 'GOVERNANCE_DECISION') {
+  } else if (request.type === 'GOVERNANCE_DECISION') {
     handleGovernanceDecision(request.decision, request.data);
+  } else {
+    sendResponse({ success: false, error: 'Unknown request type' });
   }
 
   return true;
 });
+
+// Process SCAN_PROMPT request
+function processScanPrompt(request, sender, sendResponse) {
+  console.log('[SecureAI][Background] Processing SCAN_PROMPT, detectionEngine:', detectionEngine ? 'ready' : 'null');
+  
+  const systemInfo = request.systemInfo || {};
+  
+  // Log system information if available
+  if (systemInfo) {
+    console.log('[SecureAI][System] System Info:', JSON.stringify(systemInfo, null, 2));
+    console.log('[SecureAI][System] OS:', systemInfo.os);
+    console.log('[SecureAI][System] Browser:', systemInfo.browser);
+    console.log('[SecureAI][System] Screen Resolution:', systemInfo.screenResolution);
+    console.log('[SecureAI][System] Timezone:', systemInfo.timezone);
+    console.log('[SecureAI][System] Timestamp:', systemInfo.timestamp);
+  }
+  
+  const detections = detectionEngine.detect(request.text);
+  console.log('[SecureAI][Background] Detections found:', detections.length);
+  
+  // Get local IP in background (non-blocking)
+  getLocalIP().then(localIP => {
+    systemInfo.localIP = localIP;
+    console.log('[SecureAI][System] Local IP:', localIP);
+    
+    // Save log to chrome.storage.local with IP
+    const logEntry = {
+      id: Date.now(),
+      timestamp: systemInfo.timestamp || new Date().toISOString(),
+      localIP: localIP,
+      os: systemInfo.os,
+      browser: systemInfo.browser,
+      platform: request.platform,
+      screenResolution: systemInfo.screenResolution,
+      timezone: systemInfo.timezone,
+      detections: detections.map(d => ({
+        category: d.category,
+        severity: d.severity,
+        match: d.match
+      }))
+    };
+    
+    console.log('[SecureAI][Storage] Saving log to chrome.storage.local:', logEntry);
+    chrome.storage.local.get(['detectionLogs'], (result) => {
+      const logs = result.detectionLogs || [];
+      logs.unshift(logEntry);
+      if (logs.length > 100) logs.pop();
+      chrome.storage.local.set({ detectionLogs: logs }, () => {
+        console.log('[SecureAI][Storage] Log saved successfully. Total logs:', logs.length);
+      });
+    });
+  }).catch(err => {
+    console.log('[SecureAI][Error] Failed to get local IP:', err);
+    
+    // Save log without IP
+    const logEntry = {
+      id: Date.now(),
+      timestamp: systemInfo.timestamp || new Date().toISOString(),
+      localIP: 'Unknown',
+      os: systemInfo.os,
+      browser: systemInfo.browser,
+      platform: request.platform,
+      screenResolution: systemInfo.screenResolution,
+      timezone: systemInfo.timezone,
+      detections: detections.map(d => ({
+        category: d.category,
+        severity: d.severity,
+        match: d.match
+      }))
+    };
+    
+    console.log('[SecureAI][Storage] Saving log to chrome.storage.local (without IP):', logEntry);
+    chrome.storage.local.get(['detectionLogs'], (result) => {
+      const logs = result.detectionLogs || [];
+      logs.unshift(logEntry);
+      if (logs.length > 100) logs.pop();
+      chrome.storage.local.set({ detectionLogs: logs }, () => {
+        console.log('[SecureAI][Storage] Log saved successfully. Total logs:', logs.length);
+      });
+    });
+  });
+  
+  if (detections.length > 0) {
+    console.log('[SecureAI][Background] Detections:', detections.map(d => d.category));
+    const riskData = riskEngine.calculateRisk(detections);
+    const sanitizedPrompt = sanitizer.sanitize(request.text, detections);
+    const recommendation = sanitizer.generateRecommendation(detections);
+
+    const governanceData = {
+      score: riskData.score,
+      risk: riskData.risk,
+      detections: detections,
+      reasons: riskData.reasons,
+      categories: riskData.categories,
+      recommendation: recommendation,
+      sanitizedPrompt: sanitizedPrompt,
+      originalText: request.text,
+      platform: request.platform,
+      systemInfo: systemInfo,
+      timestamp: new Date().toISOString()
+    };
+
+    console.log('[SecureAI][Background] Sending SHOW_GOVERNANCE_POPUP to tab:', sender.tab.id);
+    chrome.tabs.sendMessage(sender.tab.id, {
+      type: 'SHOW_GOVERNANCE_POPUP',
+      data: governanceData
+    }).catch(err => console.log('[SecureAI][Error] Tab closed or unavailable:', err));
+
+    sendResponse({ success: true, data: governanceData });
+  } else {
+    console.log('[SecureAI][Background] No detections found, popup will not show');
+    sendResponse({ success: true, detections: [] });
+  }
+}
+
+console.log('[SecureAI][Init] Background script SETUP COMPLETE - All event listeners registered');
 
 // Handle governance decision
 function handleGovernanceDecision(decision, data) {

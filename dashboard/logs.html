@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dell SecureAI Guard - Detection Logs</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+
+    .header {
+      background: white;
+      border-radius: 12px;
+      padding: 30px;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+    }
+
+    .header h1 {
+      color: #1a1a2e;
+      font-size: 28px;
+      margin-bottom: 10px;
+    }
+
+    .header p {
+      color: #666;
+      font-size: 14px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    .stat-card {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+    }
+
+    .stat-card h3 {
+      color: #666;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+
+    .stat-card .value {
+      color: #1a1a2e;
+      font-size: 28px;
+      font-weight: bold;
+    }
+
+    .logs-container {
+      background: white;
+      border-radius: 12px;
+      padding: 30px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
+    }
+
+    .logs-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .logs-header h2 {
+      color: #1a1a2e;
+      font-size: 20px;
+    }
+
+    .refresh-btn {
+      background: #667eea;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: background 0.3s;
+    }
+
+    .refresh-btn:hover {
+      background: #5568d3;
+    }
+
+    .clear-btn {
+      background: #dc2626;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      margin-left: 10px;
+      transition: background 0.3s;
+    }
+
+    .clear-btn:hover {
+      background: #b91c1c;
+    }
+
+    .export-btn {
+      background: #059669;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      margin-left: 10px;
+      transition: background 0.3s;
+    }
+
+    .export-btn:hover {
+      background: #047857;
+    }
+
+    .logs-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .logs-table th {
+      text-align: left;
+      padding: 12px;
+      background: #f8f9fa;
+      color: #1a1a2e;
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .logs-table td {
+      padding: 12px;
+      border-bottom: 1px solid #e5e7eb;
+      color: #374151;
+      font-size: 13px;
+    }
+
+    .logs-table tr:hover {
+      background: #f9fafb;
+    }
+
+    .severity-critical {
+      background: #fee2e2;
+      color: #991b1b;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .severity-high {
+      background: #fed7aa;
+      color: #9a3412;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .severity-medium {
+      background: #fef08a;
+      color: #854d0e;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .detection-tag {
+      display: inline-block;
+      background: #e0e7ff;
+      color: #3730a3;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      margin-right: 4px;
+      margin-bottom: 4px;
+    }
+
+    .no-logs {
+      text-align: center;
+      padding: 60px 20px;
+      color: #9ca3af;
+      font-size: 16px;
+    }
+
+    .system-info {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .system-info-item {
+      font-size: 11px;
+      color: #6b7280;
+    }
+
+    .system-info-item span {
+      font-weight: 600;
+      color: #374151;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🛡️ Dell SecureAI Guard - Detection Logs</h1>
+      <p>Local system detection logs with IP addresses, timestamps, and sensitive data information</p>
+    </div>
+
+    <div class="stats">
+      <div class="stat-card">
+        <h3>Total Detections</h3>
+        <div class="value" id="totalDetections">0</div>
+      </div>
+      <div class="stat-card">
+        <h3>Unique IPs</h3>
+        <div class="value" id="uniqueIPs">0</div>
+      </div>
+      <div class="stat-card">
+        <h3>Platforms</h3>
+        <div class="value" id="platformCount">0</div>
+      </div>
+      <div class="stat-card">
+        <h3>Log Entries</h3>
+        <div class="value" id="logCount">0</div>
+      </div>
+    </div>
+
+    <div class="logs-container">
+      <div class="logs-header">
+        <h2>Recent Detection Logs</h2>
+        <div>
+          <button class="refresh-btn" id="refreshBtn">🔄 Refresh</button>
+          <button class="export-btn" id="exportBtn">📥 Export CSV</button>
+          <button class="clear-btn" id="clearBtn">🗑️ Clear Logs</button>
+        </div>
+      </div>
+
+      <table class="logs-table">
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Local IP</th>
+            <th>Platform</th>
+            <th>OS / Browser</th>
+            <th>Detections</th>
+            <th>Severity</th>
+          </tr>
+        </thead>
+        <tbody id="logsBody">
+          <tr>
+            <td colspan="6" class="no-logs">Loading logs...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="logs.js"></script>
+</body>
+</html>

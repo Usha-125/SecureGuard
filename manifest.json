@@ -15,7 +15,8 @@
     "*://openai.com/*",
     "*://anthropic.com/*",
     "*://bard.google.com/*",
-    "*://bing.com/*"
+    "*://bing.com/*",
+    "*://api.ipify.org/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -28,6 +29,7 @@
       "all_frames": false
     }
   ],
+  "options_page": "dashboard/logs.html",
   "web_accessible_resources": [
     {
       "resources": [

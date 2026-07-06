@@ -3,13 +3,49 @@
 
 console.log('[SecureAI][Content] Content script loaded');
 
+// System Information Detection
+function getSystemInfo() {
+  const systemInfo = {
+    platform: navigator.platform,
+    userAgent: navigator.userAgent,
+    language: navigator.language,
+    browser: getBrowserInfo(),
+    os: getOSInfo(),
+    screenResolution: `${window.screen.width}x${window.screen.height}`,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    timestamp: new Date().toISOString()
+  };
+  return systemInfo;
+}
+
+function getBrowserInfo() {
+  const userAgent = navigator.userAgent;
+  if (userAgent.includes('Chrome') && !userAgent.includes('Edge')) return 'Chrome';
+  if (userAgent.includes('Edge')) return 'Edge';
+  if (userAgent.includes('Firefox')) return 'Firefox';
+  if (userAgent.includes('Safari')) return 'Safari';
+  return 'Unknown';
+}
+
+function getOSInfo() {
+  const platform = navigator.platform;
+  if (platform.includes('Win')) return 'Windows';
+  if (platform.includes('Mac')) return 'macOS';
+  if (platform.includes('Linux')) return 'Linux';
+  if (platform.includes('iPhone') || platform.includes('iPad')) return 'iOS';
+  if (platform.includes('Android')) return 'Android';
+  return 'Unknown';
+}
+
 // Initialize monitoring without platform detection
 setTimeout(() => {
   initializeMonitoring();
 }, 500);
 
 function initializeMonitoring() {
+  const systemInfo = getSystemInfo();
   console.log('[SecureAI][Content] Initializing monitoring');
+  console.log('[SecureAI][System] System Info:', JSON.stringify(systemInfo, null, 2));
   
   // Generic input selectors
   const inputSelectors = ['textarea', 'div[contenteditable="true"]', 'div[role="textbox"]'];
@@ -75,11 +111,13 @@ function monitorTextarea(textarea, platform) {
     const text = textarea.value || textarea.innerText;
     console.log('[SecureAI][Events] Input handler triggered, text length:', text.length);
     if (text && text.length > 10) {
+      const systemInfo = getSystemInfo();
       console.log('[SecureAI][Events] Sending SCAN_PROMPT message to background');
       chrome.runtime.sendMessage({
         type: 'SCAN_PROMPT',
         text: text,
-        platform: platform || detectPlatformFallback()
+        platform: platform || detectPlatformFallback(),
+        systemInfo: systemInfo
       }, (response) => {
         console.log('[SecureAI][Events] Background response:', response);
         if (chrome.runtime.lastError) {
@@ -92,21 +130,26 @@ function monitorTextarea(textarea, platform) {
   textarea.addEventListener('input', inputHandler);
   textarea.addEventListener('paste', () => {
     console.log('[SecureAI][Events] Paste captured');
-    // Immediate scan on paste, no debounce
-    const text = textarea.value || textarea.innerText;
-    if (text && text.length > 10) {
-      console.log('[SecureAI][Events] Sending SCAN_PROMPT immediately on paste');
-      chrome.runtime.sendMessage({
-        type: 'SCAN_PROMPT',
-        text: text,
-        platform: platform || detectPlatformFallback()
-      }, (response) => {
-        console.log('[SecureAI][Events] Background response:', response);
-        if (chrome.runtime.lastError) {
-          console.log('[SecureAI][Error] Background error:', chrome.runtime.lastError);
-        }
-      });
-    }
+    // Small delay to allow DOM to update with pasted content
+    setTimeout(() => {
+      const text = textarea.value || textarea.innerText;
+      console.log('[SecureAI][Events] Text after paste, length:', text.length);
+      if (text && text.length > 10) {
+        const systemInfo = getSystemInfo();
+        console.log('[SecureAI][Events] Sending SCAN_PROMPT immediately on paste');
+        chrome.runtime.sendMessage({
+          type: 'SCAN_PROMPT',
+          text: text,
+          platform: platform || detectPlatformFallback(),
+          systemInfo: systemInfo
+        }, (response) => {
+          console.log('[SecureAI][Events] Background response:', response);
+          if (chrome.runtime.lastError) {
+            console.log('[SecureAI][Error] Background error:', chrome.runtime.lastError);
+          }
+        });
+      }
+    }, 100);
   });
 }
 
