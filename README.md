@@ -351,6 +351,4 @@ For production deployment:
 
 See LICENSE file for details.
 
-## Acknowledgments
 
-Based on [leakyGPT](https://github.com/umair9747/leakyGPT) - Enhanced and transformed into Dell SecureAI Guard as an enterprise AI governance demonstration.
